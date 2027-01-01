@@ -1,5 +1,6 @@
 "! HTTP entry point for systems without HTTP services in ABAP Cloud. Handler class of the SICF node /sap/zaib_mcp.
 "! Address: .../sap/zaib_mcp/<access point>, e.g. .../sap/zaib_mcp/demo
+"! .../zaib_mcp/<access point>/approve/<question> is the page on which a person approves a change.
 CLASS zcl_aib_http_sicf DEFINITION PUBLIC FINAL CREATE PUBLIC.
   PUBLIC SECTION.
     INTERFACES if_http_extension.
@@ -15,6 +16,10 @@ CLASS zcl_aib_http_sicf DEFINITION PUBLIC FINAL CREATE PUBLIC.
     METHODS read_request
       IMPORTING request       TYPE REF TO if_http_request
       RETURNING VALUE(result) TYPE zcl_aib_mcp_protocol=>ty_request.
+    METHODS approval_page
+      IMPORTING server      TYPE REF TO if_http_server
+                question_id TYPE string
+      RAISING   zcx_aib_json.
     METHODS process
       IMPORTING request       TYPE REF TO if_http_request
       RETURNING VALUE(result) TYPE zcl_aib_mcp_protocol=>ty_response.
@@ -27,6 +32,11 @@ CLASS zcl_aib_http_sicf IMPLEMENTATION.
     DATA body TYPE xstring.
     if_http_extension~flow_rc = if_http_extension=>co_flow_ok.
     TRY.
+        DATA(question_id) = zcl_aib_approval_page=>question_id( server->request->get_header_field( `~path_info` ) ).
+        IF question_id IS NOT INITIAL.
+          approval_page( server = server question_id = question_id ).
+          RETURN.
+        ENDIF.
         DATA(response) = process( server->request ).
         IF response-body IS NOT INITIAL.
           " As bytes: with text the system would choose the code page
@@ -48,6 +58,22 @@ CLASS zcl_aib_http_sicf IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD approval_page.
+    DATA(page) = NEW zcl_aib_approval_page( NEW zcl_aib_tx( ) )->handle(
+      question_id = question_id
+      request     = VALUE #( http_method   = server->request->get_method( )
+                             origin        = server->request->get_header_field( `origin` )
+                             host          = server->request->get_header_field( `host` )
+                             authorization = server->request->get_header_field( `authorization` )
+                             body          = server->request->get_data( ) ) ).
+    DATA(body) = zcl_aib_utf8=>encode( page-html ).
+    server->response->set_status( code = page-status reason = reason( page-status ) ).
+    LOOP AT page-headers INTO DATA(header).
+      server->response->set_header_field( name = header-name value = header-value ).
+    ENDLOOP.
+    server->response->set_data( body ).
+  ENDMETHOD.
+
   METHOD process.
     DATA(invoker) = NEW zcl_aib_invoker( catalog    = NEW zcl_aib_catalog( )
                                          authorizer = NEW zcl_aib_authorizer( )
@@ -64,6 +90,7 @@ CLASS zcl_aib_http_sicf IMPLEMENTATION.
     result-http_method  = request->get_method( ).
     result-origin       = request->get_header_field( `origin` ).
     result-host         = request->get_header_field( `host` ).
+    result-path         = request->get_header_field( `~path` ).
     result-content_type = request->get_header_field( `content-type` ).
     result-version      = request->get_header_field( `mcp-protocol-version` ).
     result-mcp_method   = request->get_header_field( `mcp-method` ).

@@ -692,6 +692,7 @@ ENDFORM.
 FORM confirmation_text USING iv_confirmation TYPE csequence CHANGING cv_text TYPE string.
   cv_text = SWITCH #( iv_confirmation
     WHEN zif_aib_catalog=>confirmation-mandatory THEN `Always, otherwise do not run`
+    WHEN zif_aib_catalog=>confirmation-in_sap    THEN `Always, approval on a page in SAP`
     WHEN zif_aib_catalog=>confirmation-never     THEN `Never`
     ELSE `If the client can ask` ).
 ENDFORM.
@@ -702,6 +703,8 @@ FORM set_confirmations USING iv_field TYPE csequence.
   DATA text TYPE string.
   PERFORM confirmation_text USING zif_aib_catalog=>confirmation-mandatory CHANGING text.
   APPEND VALUE #( key = zif_aib_catalog=>confirmation-mandatory text = text ) TO values.
+  PERFORM confirmation_text USING zif_aib_catalog=>confirmation-in_sap CHANGING text.
+  APPEND VALUE #( key = zif_aib_catalog=>confirmation-in_sap text = text ) TO values.
   PERFORM confirmation_text USING zif_aib_catalog=>confirmation-never CHANGING text.
   APPEND VALUE #( key = zif_aib_catalog=>confirmation-never text = text ) TO values.
   PERFORM set_list_box USING iv_field values.
