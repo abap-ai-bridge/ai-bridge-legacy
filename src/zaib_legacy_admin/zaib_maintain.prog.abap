@@ -756,6 +756,9 @@ FORM write_tool RAISING zcx_aib_tool.
     DATA(role) = SWITCH string( field-role WHEN 'R' THEN `Mandatory filter` WHEN 'O' THEN `Optional filter` ).
     DATA(filter) = SWITCH string( field-filter_kind WHEN 'R' THEN `Range` WHEN 'L' THEN `List` ).
     PERFORM protection_text USING field-protection CHANGING status.
+    IF field-protection = zcl_aib_tool_view=>protection-name.
+      status = `Name`. " the long text does not fit into the column
+    ENDIF.
     NEW-LINE.
     list->link( text = field-field_name action = 'FIELD' value = field-field_name ).
     WRITE: 33 field-json_name, 65 role, 83 filter, 90 status(12), 103 field-text(20).
