@@ -56,6 +56,8 @@ Start the reports with `SA38` or give them a transaction of your own. The lists 
 3. *Access points*: create one. *Add* assigns toolsets to a server and single tools to a process. Release it. The kind cannot be changed later.
 4. *Locks* close an access point, a toolset or a tool at once.
 
+**Source of a tool:** for a CDS view it is the name of the view. For a tool with [its own code](https://github.com/abap-ai-bridge/ai-bridge-base#tools-with-their-own-code) it is the name of the local class without `LCL_`: `INVOICE_CHECK` is `lcl_invoice_check`. The line *Kind* shows which of the two a tool is, it follows from the handler class.
+
 **Access control of views:** a view without access control (DCL) shows all rows to everybody who may use the tool. On a new release `@AccessControl.authorizationCheck: #MANDATORY` makes the system refuse to read such a view, an old release does not know this value. Without it the report asks you to confirm that the view has an access control. It cannot check your answer. So look at the view first and test the tool with a user who has few authorizations.
 
 | Who may change what | Authorization with activity 02 |

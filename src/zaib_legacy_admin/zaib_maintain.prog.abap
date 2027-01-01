@@ -695,7 +695,9 @@ FORM write_tool RAISING zcx_aib_tool.
   PERFORM status_text USING tool-row-status CHANGING status.
   list->pair( label = 'Status' value = status ).
   list->pair( label = 'Toolset' value = tool-row-toolset ).
-  list->pair( label = 'View or source' value = tool-row-source ).
+  list->pair( label = 'Kind' value = COND string(
+    WHEN tool-row-class_name = zcl_aib_tool_check=>view_handler THEN `CDS View` ELSE `Own Code` ) ).
+  list->pair( label = 'Source' value = tool-row-source ).
   list->pair( label = 'Class' value = tool-row-class_name ).
   list->pair( label = 'Maximum rows' value = |{ tool-row-max_rows }| ).
   list->pair( label = 'Changed by' value = tool-row-last_changed_by ).
