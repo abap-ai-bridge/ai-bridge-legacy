@@ -26,6 +26,7 @@ PARAMETERS pt_tset TYPE zaib_tool-toolset.
 PARAMETERS pt_sour TYPE zaib_tool-source.
 PARAMETERS pt_clas TYPE zaib_tool-class_name.
 PARAMETERS pt_rows TYPE zaib_tool-max_rows.
+PARAMETERS pt_conf TYPE zaib_tool-confirmation AS LISTBOX VISIBLE LENGTH 35.
 PARAMETERS pt_desc TYPE zaib_tool-description LOWER CASE VISIBLE LENGTH 80.
 SELECTION-SCREEN END OF SCREEN 1200.
 
@@ -102,6 +103,8 @@ AT SELECTION-SCREEN OUTPUT.
     WHEN '1100'.
       PERFORM set_log_levels USING 'PS_LSAP'.
       PERFORM set_log_levels USING 'PS_LEDG'.
+    WHEN '1200'.
+      PERFORM set_confirmations USING 'PT_CONF'.
     WHEN '1300'.
       PERFORM set_protections USING 'PF_PROT'.
     WHEN '1400'.
@@ -263,6 +266,7 @@ FORM edit_tool RAISING zcx_aib_tool.
   pt_sour = tool-row-source.
   pt_clas = tool-row-class_name.
   pt_rows = tool-row-max_rows.
+  pt_conf = tool-row-confirmation.
   pt_desc = tool-row-description.
   DO.
     CALL SELECTION-SCREEN 1200 STARTING AT 5 3.
@@ -274,6 +278,7 @@ FORM edit_tool RAISING zcx_aib_tool.
     tool-row-source = pt_sour.
     tool-row-class_name = pt_clas.
     tool-row-max_rows = pt_rows.
+    tool-row-confirmation = pt_conf.
     tool-row-description = pt_desc.
     TRY.
         PERFORM save_tool USING tool.
@@ -618,6 +623,24 @@ FORM set_protections USING iv_field TYPE csequence.
   PERFORM set_list_box USING iv_field values.
 ENDFORM.
 
+FORM confirmation_text USING iv_confirmation TYPE csequence CHANGING cv_text TYPE string.
+  cv_text = SWITCH #( iv_confirmation
+    WHEN zif_aib_catalog=>confirmation-mandatory THEN `Always, otherwise do not run`
+    WHEN zif_aib_catalog=>confirmation-never     THEN `Never`
+    ELSE `If the client can ask` ).
+ENDFORM.
+
+* The empty line of the list box stands for: if the client can ask
+FORM set_confirmations USING iv_field TYPE csequence.
+  DATA values TYPE vrm_values.
+  DATA text TYPE string.
+  PERFORM confirmation_text USING zif_aib_catalog=>confirmation-mandatory CHANGING text.
+  APPEND VALUE #( key = zif_aib_catalog=>confirmation-mandatory text = text ) TO values.
+  PERFORM confirmation_text USING zif_aib_catalog=>confirmation-never CHANGING text.
+  APPEND VALUE #( key = zif_aib_catalog=>confirmation-never text = text ) TO values.
+  PERFORM set_list_box USING iv_field values.
+ENDFORM.
+
 FORM set_list_box USING iv_field TYPE csequence iv_values TYPE vrm_values.
   CALL FUNCTION 'VRM_SET_VALUES'
     EXPORTING
@@ -744,6 +767,8 @@ FORM write_tool RAISING zcx_aib_tool.
   list->pair( label = 'Source' value = tool-row-source ).
   list->pair( label = 'Class' value = tool-row-class_name ).
   list->pair( label = 'Maximum rows' value = |{ tool-row-max_rows }| ).
+  PERFORM confirmation_text USING tool-row-confirmation CHANGING status.
+  list->pair( label = 'Ask before a change' value = status ).
   list->pair( label = 'Changed by' value = tool-row-last_changed_by ).
   WRITE / 'Description for the model' COLOR COL_HEADING INTENSIFIED OFF.
   list->text( tool-row-description ).

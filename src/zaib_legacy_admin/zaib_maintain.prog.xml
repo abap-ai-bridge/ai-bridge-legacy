@@ -257,6 +257,12 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>PT_CONF</KEY>
+     <ENTRY>        Ask before a change</ENTRY>
+     <LENGTH>27</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>PT_DESC</KEY>
      <ENTRY>        Description for the model</ENTRY>
      <LENGTH>33</LENGTH>

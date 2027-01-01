@@ -57,6 +57,7 @@ CLASS ltcl_maintain DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS process_only_reads FOR TESTING.
     METHODS log_levels FOR TESTING RAISING zcx_aib_tool.
     METHODS data_protection FOR TESTING RAISING zcx_aib_tool.
+    METHODS confirmation FOR TESTING RAISING zcx_aib_tool.
     METHODS view_fields_only_once FOR TESTING RAISING zcx_aib_tool.
     METHODS locks_with_exact_name FOR TESTING RAISING zcx_aib_tool.
     METHODS locks_only_existing FOR TESTING.
@@ -266,6 +267,20 @@ CLASS ltcl_maintain IMPLEMENTATION.
         cl_abap_unit_assert=>fail( ).
       CATCH zcx_aib_tool INTO DATA(error).
         cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `*log must be*` ).
+    ENDTRY.
+  ENDMETHOD.
+  METHOD confirmation.
+    DATA(new) = tool( ).
+    new-row-confirmation = zif_aib_catalog=>confirmation-mandatory.
+    cut->save_tool( tool = new is_new = abap_true ).
+    DATA(saved) = cut->read_tool( 'test_search' ).
+    cl_abap_unit_assert=>assert_equals( act = saved-row-confirmation exp = zif_aib_catalog=>confirmation-mandatory ).
+    saved-row-confirmation = 'X'.
+    TRY.
+        cut->save_tool( tool = saved is_new = abap_false ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zcx_aib_tool INTO DATA(error).
+        cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `The confirmation*` ).
     ENDTRY.
   ENDMETHOD.
   METHOD data_protection.
