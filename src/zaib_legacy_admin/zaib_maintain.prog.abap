@@ -16,6 +16,7 @@ PARAMETERS ps_desc TYPE zaib_toolset-description LOWER CASE.
 PARAMETERS ps_resp TYPE zaib_toolset-responsible LOWER CASE.
 PARAMETERS ps_lsap TYPE zaib_toolset-log_sap AS LISTBOX VISIBLE LENGTH 35.
 PARAMETERS ps_ledg TYPE zaib_toolset-log_edge AS LISTBOX VISIBLE LENGTH 35.
+PARAMETERS ps_prot TYPE zaib_toolset-is_protected AS CHECKBOX.
 SELECTION-SCREEN END OF SCREEN 1100.
 
 * Tool
@@ -35,6 +36,8 @@ PARAMETERS pf_pos TYPE zaib_tool_field-pos.
 PARAMETERS pf_json TYPE zaib_tool_field-json_name LOWER CASE.
 PARAMETERS pf_text TYPE zaib_tool_field-text LOWER CASE VISIBLE LENGTH 80.
 PARAMETERS pf_alph TYPE zaib_tool_field-is_alpha AS CHECKBOX.
+PARAMETERS pf_prot TYPE zaib_tool_field-protection AS LISTBOX VISIBLE LENGTH 35.
+PARAMETERS pf_ptyp TYPE zaib_tool_field-protection_type.
 SELECTION-SCREEN SKIP.
 PARAMETERS pf_out RADIOBUTTON GROUP role.
 PARAMETERS pf_mand RADIOBUTTON GROUP role.
@@ -99,6 +102,8 @@ AT SELECTION-SCREEN OUTPUT.
     WHEN '1100'.
       PERFORM set_log_levels USING 'PS_LSAP'.
       PERFORM set_log_levels USING 'PS_LEDG'.
+    WHEN '1300'.
+      PERFORM set_protections USING 'PF_PROT'.
     WHEN '1400'.
       PERFORM set_log_levels USING 'PA_LSAP'.
       PERFORM set_log_levels USING 'PA_LEDG'.
@@ -220,6 +225,7 @@ FORM edit_toolset RAISING zcx_aib_tool.
   ps_resp = row-responsible.
   ps_lsap = row-log_sap.
   ps_ledg = row-log_edge.
+  ps_prot = row-is_protected.
   DO.
     CALL SELECTION-SCREEN 1100 STARTING AT 5 3.
     IF sy-subrc <> 0.
@@ -230,6 +236,7 @@ FORM edit_toolset RAISING zcx_aib_tool.
     row-responsible = ps_resp.
     row-log_sap = ps_lsap.
     row-log_edge = ps_ledg.
+    row-is_protected = ps_prot.
     TRY.
         maintain->save_toolset( toolset = row is_new = is_new ).
         PERFORM commit.
@@ -337,6 +344,8 @@ FORM edit_field USING iv_field TYPE csequence RAISING zcx_aib_tool.
   pf_json = <field>-json_name.
   pf_text = <field>-text.
   pf_alph = <field>-is_alpha.
+  pf_prot = <field>-protection.
+  pf_ptyp = <field>-protection_type.
   pf_mand = xsdbool( <field>-role = 'R' ).
   pf_opt = xsdbool( <field>-role = 'O' ).
   pf_out = xsdbool( <field>-role IS INITIAL ).
@@ -352,6 +361,8 @@ FORM edit_field USING iv_field TYPE csequence RAISING zcx_aib_tool.
     <field>-json_name = pf_json.
     <field>-text = pf_text.
     <field>-is_alpha = pf_alph.
+    <field>-protection = pf_prot.
+    <field>-protection_type = pf_ptyp.
     <field>-role = COND #( WHEN pf_mand = abap_true THEN 'R' WHEN pf_opt = abap_true THEN 'O' ).
     <field>-filter_kind = COND #( WHEN <field>-role IS INITIAL THEN space
                                   WHEN pf_rang = abap_true THEN 'R'
@@ -576,10 +587,42 @@ FORM set_log_levels USING iv_field TYPE csequence.
     PERFORM log_level_text USING <level> '' CHANGING text.
     APPEND VALUE #( key = <level> text = text ) TO values.
   ENDDO.
+  PERFORM set_list_box USING iv_field values.
+ENDFORM.
+
+FORM protection_text USING iv_protection TYPE csequence CHANGING cv_text TYPE string.
+  cv_text = SWITCH #( iv_protection
+    WHEN zcl_aib_tool_view=>protection-clear       THEN `Real value`
+    WHEN zcl_aib_tool_view=>protection-placeholder THEN `Placeholder`
+    WHEN zcl_aib_tool_view=>protection-name        THEN `Name, only for the person`
+    WHEN zcl_aib_tool_view=>protection-rough       THEN `Roughly`
+    WHEN zcl_aib_tool_view=>protection-hidden      THEN `Hidden` ).
+ENDFORM.
+
+* The empty line of the list box stands for: not decided
+FORM set_protections USING iv_field TYPE csequence.
+  DATA values TYPE vrm_values.
+  DATA text TYPE string.
+  DATA(protections) = zcl_aib_tool_view=>protection.
+  DO.
+    ASSIGN COMPONENT sy-index OF STRUCTURE protections TO FIELD-SYMBOL(<protection>).
+    IF sy-subrc <> 0.
+      EXIT.
+    ENDIF.
+    IF <protection> IS INITIAL.
+      CONTINUE.
+    ENDIF.
+    PERFORM protection_text USING <protection> CHANGING text.
+    APPEND VALUE #( key = <protection> text = text ) TO values.
+  ENDDO.
+  PERFORM set_list_box USING iv_field values.
+ENDFORM.
+
+FORM set_list_box USING iv_field TYPE csequence iv_values TYPE vrm_values.
   CALL FUNCTION 'VRM_SET_VALUES'
     EXPORTING
       id     = CONV vrm_id( iv_field )
-      values = values
+      values = iv_values
     EXCEPTIONS
       OTHERS = 1.
   IF sy-subrc <> 0.
@@ -683,6 +726,7 @@ FORM write_toolset RAISING zcx_aib_tool.
   list->pair( label = 'Log in SAP' value = status ).
   PERFORM log_level_text USING row-log_edge 'Not set' CHANGING status.
   list->pair( label = 'Log at the edge' value = status ).
+  list->pair( label = 'Data protection' value = COND string( WHEN row-is_protected = abap_true THEN `On` ELSE `Off` ) ).
   list->pair( label = 'Changed by' value = row-last_changed_by ).
 ENDFORM.
 
@@ -711,9 +755,13 @@ FORM write_tool RAISING zcx_aib_tool.
   LOOP AT tool-fields INTO DATA(field).
     DATA(role) = SWITCH string( field-role WHEN 'R' THEN `Mandatory filter` WHEN 'O' THEN `Optional filter` ).
     DATA(filter) = SWITCH string( field-filter_kind WHEN 'R' THEN `Range` WHEN 'L' THEN `List` ).
+    PERFORM protection_text USING field-protection CHANGING status.
+    IF field-protection = zcl_aib_tool_view=>protection-name.
+      status = `Name`. " the long text does not fit into the column
+    ENDIF.
     NEW-LINE.
     list->link( text = field-field_name action = 'FIELD' value = field-field_name ).
-    WRITE: 33 field-json_name, 65 role, 83 filter, 90 field-text(32).
+    WRITE: 33 field-json_name, 65 role, 83 filter, 90 status(12), 103 field-text(20).
     POSITION 124.
     list->link( text = 'Remove' action = 'FIELDDEL' value = field-field_name ).
   ENDLOOP.

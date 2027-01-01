@@ -155,6 +155,18 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>PF_PROT</KEY>
+     <ENTRY>        Data protection</ENTRY>
+     <LENGTH>23</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>PF_PTYP</KEY>
+     <ENTRY>        Placeholder type</ENTRY>
+     <LENGTH>24</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>PF_RANG</KEY>
      <ENTRY>        Filter: range from/to</ENTRY>
      <LENGTH>29</LENGTH>
@@ -224,6 +236,12 @@
      <KEY>PS_NAME</KEY>
      <ENTRY>        Toolset</ENTRY>
      <LENGTH>15</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>PS_PROT</KEY>
+     <ENTRY>        Data protection</ENTRY>
+     <LENGTH>23</LENGTH>
     </item>
     <item>
      <ID>S</ID>

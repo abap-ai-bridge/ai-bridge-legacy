@@ -56,6 +56,7 @@ CLASS ltcl_maintain DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS process_has_tools FOR TESTING RAISING zcx_aib_tool.
     METHODS process_only_reads FOR TESTING.
     METHODS log_levels FOR TESTING RAISING zcx_aib_tool.
+    METHODS data_protection FOR TESTING RAISING zcx_aib_tool.
     METHODS view_fields_only_once FOR TESTING RAISING zcx_aib_tool.
     METHODS locks_with_exact_name FOR TESTING RAISING zcx_aib_tool.
     METHODS locks_only_existing FOR TESTING.
@@ -265,6 +266,34 @@ CLASS ltcl_maintain IMPLEMENTATION.
         cl_abap_unit_assert=>fail( ).
       CATCH zcx_aib_tool INTO DATA(error).
         cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `*log must be*` ).
+    ENDTRY.
+  ENDMETHOD.
+  METHOD data_protection.
+    release_tool( ).
+    DATA(toolset) = cut->read_toolset( 'TEST' ).
+    toolset-is_protected = abap_true.
+    TRY.
+        cut->save_toolset( toolset = toolset is_new = abap_false ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zcx_aib_tool INTO DATA(error).
+        cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `Data protection*test_search*` ).
+    ENDTRY.
+    DATA(complete) = cut->read_tool( 'test_search' ).
+    complete-fields[ field_name = 'TOOLSET' ]-protection = 'P'.
+    complete-fields[ field_name = 'TOOLSET' ]-protection_type = 'TOOLSET'.
+    complete-fields[ field_name = 'STATUS' ]-protection = 'C'.
+    cut->save_tool( tool = complete is_new = abap_false access_is_checked = abap_true ).
+    cut->save_toolset( toolset = toolset is_new = abap_false ).
+    toolset = cut->read_toolset( 'TEST' ).
+    cl_abap_unit_assert=>assert_equals( act = toolset-is_protected exp = abap_true ).
+    " From now on no field may be left open
+    complete = cut->read_tool( 'test_search' ).
+    CLEAR complete-fields[ field_name = 'STATUS' ]-protection.
+    TRY.
+        cut->save_tool( tool = complete is_new = abap_false access_is_checked = abap_true ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zcx_aib_tool INTO error.
+        cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `Field STATUS: decide*` ).
     ENDTRY.
   ENDMETHOD.
   METHOD view_fields_only_once.
