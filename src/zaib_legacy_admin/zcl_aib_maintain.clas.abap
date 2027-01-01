@@ -230,6 +230,7 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
       fail( `Description is mandatory.` ).
     ENDIF.
     zcl_aib_audit=>check_levels( log_sap = toolset-log_sap log_edge = toolset-log_edge ).
+    NEW zcl_aib_tool_check( )->check_toolset( toolset ).
     SELECT SINGLE status, last_changed_at FROM zaib_toolset WHERE toolset = @toolset-toolset INTO @DATA(saved).
     check_unchanged( name = toolset-toolset is_new = is_new is_found = xsdbool( sy-subrc = 0 )
                      expected = toolset-last_changed_at actual = saved-last_changed_at ).
