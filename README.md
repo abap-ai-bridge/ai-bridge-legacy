@@ -1,6 +1,6 @@
 # ABAP AI Bridge: Older Releases
 
-The [ABAP AI Bridge](https://github.com/abap-ai-bridge/ai-bridge-base) for on-premise systems from 7.50 on that cannot use [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori): the HTTP entry point as an SICF service and the maintenance in SAP GUI. Everything is Standard ABAP, without RAP, CDS, Fiori and HTTP services.
+The [ABAP AI Bridge](https://github.com/abap-ai-bridge/ai-bridge) for on-premise systems from 7.50 on that cannot use [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori): the HTTP entry point as an SICF service and the maintenance in SAP GUI. Everything is Standard ABAP, without RAP, CDS, Fiori and HTTP services.
 
 **Status: nothing here has ever run on an old release.** We have no such system. Do not use it in production, and start in a sandbox. See [What was checked](#what-was-checked). If you try it on a real system, please open an issue with your release and the result.
 
