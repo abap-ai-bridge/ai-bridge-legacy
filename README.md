@@ -52,7 +52,7 @@ The address is `https://<host>:<port>/sap/zaib_mcp/<access point>`. It differs f
 Start the reports with `SA38` or give them a transaction of your own. The lists show what you may maintain, colored words are links.
 
 1. `ZAIB_MAINTAIN`, *Toolsets*: create a toolset and release it. *Log in SAP* sets [how much is logged](https://github.com/abap-ai-bridge/ai-bridge-base#how-much-is-logged), here and at the access point. *Data protection* gives the AI [placeholders instead of real values](https://github.com/abap-ai-bridge/ai-bridge-base#data-protection). Maintain it at the fields of all released tools first.
-2. *Tools*: create a tool with toolset, CDS view and description. Choose *Add fields of the view*, then click one field and make it a *Mandatory filter*. Release the tool.
+2. *Tools*: create a tool with toolset, CDS view and description. Choose *Add fields of the view*, then click one field and make it a *Mandatory filter*. Release the tool. *Ask before a change* decides for a tool that changes data whether [a person must agree first](https://github.com/abap-ai-bridge/ai-bridge-base#confirmation-before-a-change).
 3. *Access points*: create one. *Add* assigns toolsets to a server and single tools to a process. Release it. The kind cannot be changed later.
 4. *Locks* close an access point, a toolset or a tool at once.
 
