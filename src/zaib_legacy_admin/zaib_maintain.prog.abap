@@ -14,6 +14,8 @@ SELECTION-SCREEN BEGIN OF SCREEN 1100 AS WINDOW TITLE t_1100.
 PARAMETERS ps_name TYPE zaib_toolset-toolset MODIF ID key.
 PARAMETERS ps_desc TYPE zaib_toolset-description LOWER CASE.
 PARAMETERS ps_resp TYPE zaib_toolset-responsible LOWER CASE.
+PARAMETERS ps_lsap TYPE zaib_toolset-log_sap AS LISTBOX VISIBLE LENGTH 35.
+PARAMETERS ps_ledg TYPE zaib_toolset-log_edge AS LISTBOX VISIBLE LENGTH 35.
 SELECTION-SCREEN END OF SCREEN 1100.
 
 * Tool
@@ -53,6 +55,8 @@ PARAMETERS pa_resp TYPE zaib_access-responsible LOWER CASE.
 PARAMETERS pa_lang TYPE zaib_access-langu.
 PARAMETERS pa_call TYPE zaib_access-calls_per_min.
 PARAMETERS pa_writ TYPE zaib_access-may_write AS CHECKBOX.
+PARAMETERS pa_lsap TYPE zaib_access-log_sap AS LISTBOX VISIBLE LENGTH 35.
+PARAMETERS pa_ledg TYPE zaib_access-log_edge AS LISTBOX VISIBLE LENGTH 35.
 SELECTION-SCREEN END OF SCREEN 1400.
 
 * Toolset or tool of an access point
@@ -91,6 +95,14 @@ AT SELECTION-SCREEN OUTPUT.
       MODIFY SCREEN FROM field.
     ENDIF.
   ENDLOOP.
+  CASE sy-dynnr.
+    WHEN '1100'.
+      PERFORM set_log_levels USING 'PS_LSAP'.
+      PERFORM set_log_levels USING 'PS_LEDG'.
+    WHEN '1400'.
+      PERFORM set_log_levels USING 'PA_LSAP'.
+      PERFORM set_log_levels USING 'PA_LEDG'.
+  ENDCASE.
 
 START-OF-SELECTION.
   current_kind = COND #( WHEN p_access = abap_true THEN zif_aib_catalog=>lock_kind-access
@@ -206,6 +218,8 @@ FORM edit_toolset RAISING zcx_aib_tool.
   ps_name = row-toolset.
   ps_desc = row-description.
   ps_resp = row-responsible.
+  ps_lsap = row-log_sap.
+  ps_ledg = row-log_edge.
   DO.
     CALL SELECTION-SCREEN 1100 STARTING AT 5 3.
     IF sy-subrc <> 0.
@@ -214,6 +228,8 @@ FORM edit_toolset RAISING zcx_aib_tool.
     row-toolset = ps_name.
     row-description = ps_desc.
     row-responsible = ps_resp.
+    row-log_sap = ps_lsap.
+    row-log_edge = ps_ledg.
     TRY.
         maintain->save_toolset( toolset = row is_new = is_new ).
         PERFORM commit.
@@ -372,6 +388,8 @@ FORM edit_access RAISING zcx_aib_tool.
   pa_lang = access-row-langu.
   pa_call = access-row-calls_per_min.
   pa_writ = access-row-may_write.
+  pa_lsap = access-row-log_sap.
+  pa_ledg = access-row-log_edge.
   DO.
     CALL SELECTION-SCREEN 1400 STARTING AT 5 3.
     IF sy-subrc <> 0.
@@ -385,6 +403,8 @@ FORM edit_access RAISING zcx_aib_tool.
     access-row-langu = pa_lang.
     access-row-calls_per_min = pa_call.
     access-row-may_write = pa_writ.
+    access-row-log_sap = pa_lsap.
+    access-row-log_edge = pa_ledg.
     TRY.
         maintain->save_access( access = access is_new = is_new ).
         PERFORM commit.
@@ -538,6 +558,35 @@ FORM status_text USING iv_status TYPE csequence CHANGING cv_text TYPE string.
     WHEN zif_aib_catalog=>status-removed    THEN `Withdrawn` ).
 ENDFORM.
 
+FORM log_level_text USING iv_level TYPE csequence iv_empty TYPE csequence CHANGING cv_text TYPE string.
+  cv_text = SWITCH #( iv_level
+    WHEN zif_aib_catalog=>log_level-full  THEN `Full, with arguments`
+    WHEN zif_aib_catalog=>log_level-short THEN `Short, without arguments`
+    WHEN zif_aib_catalog=>log_level-none  THEN `None, only errors and writing`
+    ELSE iv_empty ).
+ENDFORM.
+
+* The empty line of the list box stands for: not set
+FORM set_log_levels USING iv_field TYPE csequence.
+  DATA values TYPE vrm_values.
+  DATA text TYPE string.
+  DATA(levels) = zif_aib_catalog=>log_level.
+  DO 3 TIMES.
+    ASSIGN COMPONENT sy-index OF STRUCTURE levels TO FIELD-SYMBOL(<level>).
+    PERFORM log_level_text USING <level> '' CHANGING text.
+    APPEND VALUE #( key = <level> text = text ) TO values.
+  ENDDO.
+  CALL FUNCTION 'VRM_SET_VALUES'
+    EXPORTING
+      id     = CONV vrm_id( iv_field )
+      values = values
+    EXCEPTIONS
+      OTHERS = 1.
+  IF sy-subrc <> 0.
+    RETURN. " the field stays usable with its keys
+  ENDIF.
+ENDFORM.
+
 FORM write_list.
   DATA status TYPE string.
   list->clear( ).
@@ -630,6 +679,10 @@ FORM write_toolset RAISING zcx_aib_tool.
   list->pair( label = 'Status' value = status ).
   list->pair( label = 'Description' value = row-description ).
   list->pair( label = 'Responsible' value = row-responsible ).
+  PERFORM log_level_text USING row-log_sap 'Not set: full' CHANGING status.
+  list->pair( label = 'Log in SAP' value = status ).
+  PERFORM log_level_text USING row-log_edge 'Not set' CHANGING status.
+  list->pair( label = 'Log at the edge' value = status ).
   list->pair( label = 'Changed by' value = row-last_changed_by ).
 ENDFORM.
 
@@ -689,6 +742,10 @@ FORM write_access RAISING zcx_aib_tool.
   ELSE.
     list->pair( label = 'Writing tools' value = 'No' ).
   ENDIF.
+  PERFORM log_level_text USING access-row-log_sap 'Not set: the toolset decides' CHANGING status.
+  list->pair( label = 'Log in SAP' value = status ).
+  PERFORM log_level_text USING access-row-log_edge 'Not set' CHANGING status.
+  list->pair( label = 'Log at the edge' value = status ).
   list->pair( label = 'Changed by' value = access-row-last_changed_by ).
   list->heading( 'Instructions for the model' ).
   list->link( text = 'Change' action = 'TEXT' ).

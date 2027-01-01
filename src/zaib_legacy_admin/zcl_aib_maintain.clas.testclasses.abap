@@ -55,6 +55,7 @@ CLASS ltcl_maintain DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS server_has_toolsets FOR TESTING RAISING zcx_aib_tool.
     METHODS process_has_tools FOR TESTING RAISING zcx_aib_tool.
     METHODS process_only_reads FOR TESTING.
+    METHODS log_levels FOR TESTING RAISING zcx_aib_tool.
     METHODS view_fields_only_once FOR TESTING RAISING zcx_aib_tool.
     METHODS locks_with_exact_name FOR TESTING RAISING zcx_aib_tool.
     METHODS locks_only_existing FOR TESTING.
@@ -242,6 +243,29 @@ CLASS ltcl_maintain IMPLEMENTATION.
     DATA(process) = access( 'P' ).
     process-row-may_write = abap_true.
     cl_abap_unit_assert=>assert_char_cp( act = message_of_access( process ) exp = `*only reads*` ).
+  ENDMETHOD.
+  METHOD log_levels.
+    DATA(server) = access( ' ' ).
+    server-row-log_sap = 'X'.
+    cl_abap_unit_assert=>assert_char_cp( act = message_of_access( server ) exp = `*log must be*` ).
+    server-row-log_sap = zif_aib_catalog=>log_level-none.
+    server-row-log_edge = zif_aib_catalog=>log_level-full.
+    cl_abap_unit_assert=>assert_initial( message_of_access( server ) ).
+    DATA(access) = cut->read_access( 'TEST' ).
+    cl_abap_unit_assert=>assert_equals( act = access-row-log_sap exp = 'N' ).
+    cl_abap_unit_assert=>assert_equals( act = access-row-log_edge exp = 'F' ).
+    DATA(toolset) = cut->read_toolset( 'TEST' ).
+    toolset-log_sap = zif_aib_catalog=>log_level-short.
+    cut->save_toolset( toolset = toolset is_new = abap_false ).
+    toolset = cut->read_toolset( 'TEST' ).
+    cl_abap_unit_assert=>assert_equals( act = toolset-log_sap exp = 'S' ).
+    toolset-log_edge = 'X'.
+    TRY.
+        cut->save_toolset( toolset = toolset is_new = abap_false ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zcx_aib_tool INTO DATA(error).
+        cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `*log must be*` ).
+    ENDTRY.
   ENDMETHOD.
   METHOD view_fields_only_once.
     DATA(extended) = tool( ).
