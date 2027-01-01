@@ -1,5 +1,5 @@
 *&---------------------------------------------------------------------*
-*& Maintains toolsets, tools, access points and locks in SAP GUI.
+*& Maintains toolsets, tools, skills, access points and locks in SAP GUI.
 *& Only lists and input windows, all rules are in ZCL_AIB_MAINTAIN.
 *&---------------------------------------------------------------------*
 REPORT zaib_maintain LINE-SIZE 132 NO STANDARD PAGE HEADING.
@@ -7,6 +7,7 @@ REPORT zaib_maintain LINE-SIZE 132 NO STANDARD PAGE HEADING.
 PARAMETERS p_access RADIOBUTTON GROUP kind DEFAULT 'X'.
 PARAMETERS p_tset RADIOBUTTON GROUP kind.
 PARAMETERS p_tool RADIOBUTTON GROUP kind.
+PARAMETERS p_skil RADIOBUTTON GROUP kind.
 PARAMETERS p_lock RADIOBUTTON GROUP kind.
 
 * Toolset
@@ -27,6 +28,7 @@ PARAMETERS pt_sour TYPE zaib_tool-source.
 PARAMETERS pt_clas TYPE zaib_tool-class_name.
 PARAMETERS pt_rows TYPE zaib_tool-max_rows.
 PARAMETERS pt_conf TYPE zaib_tool-confirmation AS LISTBOX VISIBLE LENGTH 35.
+PARAMETERS pt_view TYPE zaib_tool-result_view AS LISTBOX VISIBLE LENGTH 35.
 PARAMETERS pt_desc TYPE zaib_tool-description LOWER CASE VISIBLE LENGTH 80.
 SELECTION-SCREEN END OF SCREEN 1200.
 
@@ -77,6 +79,13 @@ PARAMETERS pl_name TYPE zaib_lock-object_name LOWER CASE.
 PARAMETERS pl_reas TYPE zaib_lock-reason LOWER CASE VISIBLE LENGTH 80.
 SELECTION-SCREEN END OF SCREEN 1600.
 
+* Skill
+SELECTION-SCREEN BEGIN OF SCREEN 1700 AS WINDOW TITLE t_1700.
+PARAMETERS pk_name TYPE zaib_skill-skill_name LOWER CASE MODIF ID key.
+PARAMETERS pk_tset TYPE zaib_skill-toolset.
+PARAMETERS pk_desc TYPE zaib_skill-description LOWER CASE VISIBLE LENGTH 80.
+SELECTION-SCREEN END OF SCREEN 1700.
+
 CONSTANTS:
   BEGIN OF page,
     list   TYPE c LENGTH 1 VALUE 'L',
@@ -85,7 +94,7 @@ CONSTANTS:
 * What the list shows
 DATA current_page TYPE c LENGTH 1.
 DATA current_kind TYPE zcl_aib_maintain=>ty_kind.
-DATA current_name TYPE zcl_aib_maintain=>ty_name.
+DATA current_name TYPE zcl_aib_maintain=>ty_entry_name.
 DATA is_new TYPE abap_bool.
 DATA maintain TYPE REF TO zcl_aib_maintain.
 DATA recorder TYPE REF TO zif_aib_recorder.
@@ -105,6 +114,7 @@ AT SELECTION-SCREEN OUTPUT.
       PERFORM set_log_levels USING 'PS_LEDG'.
     WHEN '1200'.
       PERFORM set_confirmations USING 'PT_CONF'.
+      PERFORM set_result_views USING 'PT_VIEW'.
     WHEN '1300'.
       PERFORM set_protections USING 'PF_PROT'.
     WHEN '1400'.
@@ -116,6 +126,7 @@ START-OF-SELECTION.
   current_kind = COND #( WHEN p_access = abap_true THEN zif_aib_catalog=>lock_kind-access
                          WHEN p_tset = abap_true   THEN zif_aib_catalog=>lock_kind-toolset
                          WHEN p_tool = abap_true   THEN zif_aib_catalog=>lock_kind-tool
+                         WHEN p_skil = abap_true   THEN zcl_aib_maintain=>kind_skill
                          WHEN p_lock = abap_true   THEN space ).
   list = NEW zcl_aib_list( ).
   PERFORM start_step.
@@ -153,6 +164,8 @@ FORM run_action USING iv_action TYPE string iv_child TYPE string.
               PERFORM edit_toolset.
             WHEN zif_aib_catalog=>lock_kind-tool.
               PERFORM edit_tool.
+            WHEN zcl_aib_maintain=>kind_skill.
+              PERFORM edit_skill.
             WHEN zif_aib_catalog=>lock_kind-access.
               PERFORM edit_access.
             WHEN OTHERS.
@@ -164,6 +177,8 @@ FORM run_action USING iv_action TYPE string iv_child TYPE string.
               PERFORM edit_toolset.
             WHEN zif_aib_catalog=>lock_kind-tool.
               PERFORM edit_tool.
+            WHEN zcl_aib_maintain=>kind_skill.
+              PERFORM edit_skill.
             WHEN zif_aib_catalog=>lock_kind-access.
               PERFORM edit_access.
           ENDCASE.
@@ -256,7 +271,7 @@ FORM edit_tool RAISING zcx_aib_tool.
   DATA tool TYPE zcl_aib_maintain=>ty_tool.
   t_1200 = 'Tool'.
   IF is_new = abap_false.
-    tool = maintain->read_tool( current_name ).
+    tool = maintain->read_tool( CONV #( current_name ) ).
   ELSE.
     tool-row-class_name = zcl_aib_tool_check=>view_handler.
     tool-row-max_rows = 50.
@@ -267,6 +282,7 @@ FORM edit_tool RAISING zcx_aib_tool.
   pt_clas = tool-row-class_name.
   pt_rows = tool-row-max_rows.
   pt_conf = tool-row-confirmation.
+  pt_view = tool-row-result_view.
   pt_desc = tool-row-description.
   DO.
     CALL SELECTION-SCREEN 1200 STARTING AT 5 3.
@@ -279,10 +295,40 @@ FORM edit_tool RAISING zcx_aib_tool.
     tool-row-class_name = pt_clas.
     tool-row-max_rows = pt_rows.
     tool-row-confirmation = pt_conf.
+    tool-row-result_view = pt_view.
     tool-row-description = pt_desc.
     TRY.
         PERFORM save_tool USING tool.
         current_name = tool-row-tool_name.
+        current_page = page-detail.
+        RETURN.
+      CATCH zcx_aib_tool INTO failure.
+        PERFORM show_failure.
+    ENDTRY.
+  ENDDO.
+ENDFORM.
+
+FORM edit_skill RAISING zcx_aib_tool.
+  DATA skill TYPE zaib_skill.
+  t_1700 = 'Skill'.
+  IF is_new = abap_false.
+    skill = maintain->read_skill( current_name ).
+  ENDIF.
+  pk_name = skill-skill_name.
+  pk_tset = skill-toolset.
+  pk_desc = skill-description.
+  DO.
+    CALL SELECTION-SCREEN 1700 STARTING AT 5 3.
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    skill-skill_name = pk_name.
+    skill-toolset = pk_tset.
+    skill-description = pk_desc.
+    TRY.
+        maintain->save_skill( skill = skill is_new = is_new ).
+        PERFORM commit.
+        current_name = skill-skill_name.
         current_page = page-detail.
         RETURN.
       CATCH zcx_aib_tool INTO failure.
@@ -327,7 +373,7 @@ FORM confirm USING iv_question TYPE string CHANGING cv_yes TYPE abap_bool.
 ENDFORM.
 
 FORM add_fields RAISING zcx_aib_tool.
-  DATA(tool) = maintain->read_tool( current_name ).
+  DATA(tool) = maintain->read_tool( CONV #( current_name ) ).
   " On a released tool the new fields would be offered to the AI at once, without a look at them
   IF zcl_aib_tool_check=>is_callable( tool-row-status ) = abap_true.
     MESSAGE 'Set the tool back to draft first' TYPE 'S' DISPLAY LIKE 'E'.
@@ -339,7 +385,7 @@ ENDFORM.
 
 FORM edit_field USING iv_field TYPE csequence RAISING zcx_aib_tool.
   t_1300 = 'Field'.
-  DATA(tool) = maintain->read_tool( current_name ).
+  DATA(tool) = maintain->read_tool( CONV #( current_name ) ).
   READ TABLE tool-fields ASSIGNING FIELD-SYMBOL(<field>) WITH KEY field_name = iv_field.
   IF sy-subrc <> 0.
     RETURN.
@@ -382,7 +428,7 @@ FORM edit_field USING iv_field TYPE csequence RAISING zcx_aib_tool.
 ENDFORM.
 
 FORM delete_field USING iv_field TYPE csequence RAISING zcx_aib_tool.
-  DATA(tool) = maintain->read_tool( current_name ).
+  DATA(tool) = maintain->read_tool( CONV #( current_name ) ).
   DELETE tool-fields WHERE field_name = iv_field.
   PERFORM save_tool USING tool.
 ENDFORM.
@@ -433,29 +479,49 @@ FORM edit_access RAISING zcx_aib_tool.
   ENDDO.
 ENDFORM.
 
-FORM edit_instructions RAISING zcx_aib_tool.
+* In the editor of SAP GUI. Without a change nothing is saved, because its line breaks would be saved too.
+FORM edit_text USING iv_title TYPE csequence CHANGING cv_text TYPE string cv_changed TYPE abap_bool.
   DATA editor_lines TYPE STANDARD TABLE OF char100.
-  DATA(access) = maintain->read_access( CONV #( current_name ) ).
-  LOOP AT zcl_aib_list=>split_text( text = access-row-instructions width = 100 ) INTO DATA(text).
+  DATA title TYPE c LENGTH 60.
+  cv_changed = abap_false.
+  title = iv_title.
+  LOOP AT zcl_aib_list=>split_text( text = cv_text width = 100 ) INTO DATA(text).
     APPEND CONV #( text ) TO editor_lines.
   ENDLOOP.
   DATA(old_lines) = editor_lines.
   CALL FUNCTION 'TERM_CONTROL_EDIT'
     EXPORTING
-      titel          = 'Instructions for the Model'
+      titel          = title
       langu          = sy-langu
     TABLES
       textlines      = editor_lines
     EXCEPTIONS
       user_cancelled = 1
       OTHERS         = 2.
-  " Without a change nothing is saved, because the line breaks of the editor would be saved too
   IF sy-subrc <> 0 OR editor_lines = old_lines.
     RETURN.
   ENDIF.
-  access-row-instructions = concat_lines_of( table = editor_lines sep = cl_abap_char_utilities=>newline ).
-  maintain->save_access( access = access is_new = abap_false ).
-  PERFORM commit.
+  cv_text = concat_lines_of( table = editor_lines sep = cl_abap_char_utilities=>newline ).
+  cv_changed = abap_true.
+ENDFORM.
+
+FORM edit_instructions RAISING zcx_aib_tool.
+  DATA is_changed TYPE abap_bool.
+  IF current_kind = zcl_aib_maintain=>kind_skill.
+    DATA(skill) = maintain->read_skill( current_name ).
+    PERFORM edit_text USING 'Text of the Skill' CHANGING skill-body is_changed.
+    IF is_changed = abap_true.
+      maintain->save_skill( skill = skill is_new = abap_false ).
+      PERFORM commit.
+    ENDIF.
+    RETURN.
+  ENDIF.
+  DATA(access) = maintain->read_access( CONV #( current_name ) ).
+  PERFORM edit_text USING 'Instructions for the Model' CHANGING access-row-instructions is_changed.
+  IF is_changed = abap_true.
+    maintain->save_access( access = access is_new = abap_false ).
+    PERFORM commit.
+  ENDIF.
 ENDFORM.
 
 FORM assign RAISING zcx_aib_tool.
@@ -511,7 +577,7 @@ ENDFORM.
 FORM change_status USING iv_status TYPE csequence RAISING zcx_aib_tool.
   DATA is_checked TYPE abap_bool.
   IF current_kind = zif_aib_catalog=>lock_kind-tool.
-    DATA(tool) = maintain->read_tool( current_name ).
+    DATA(tool) = maintain->read_tool( CONV #( current_name ) ).
     DATA(new_status) = CONV zaib_tool-status( iv_status ).
     PERFORM confirm_access_check USING tool-row new_status CHANGING is_checked.
   ENDIF.
@@ -641,6 +707,21 @@ FORM set_confirmations USING iv_field TYPE csequence.
   PERFORM set_list_box USING iv_field values.
 ENDFORM.
 
+FORM result_view_text USING iv_view TYPE csequence CHANGING cv_text TYPE string.
+  cv_text = SWITCH #( iv_view
+    WHEN zif_aib_catalog=>result_view-table THEN `Also as a table in the chat`
+    ELSE `Only in the answer of the model` ).
+ENDFORM.
+
+* The empty line of the list box stands for: only in the answer
+FORM set_result_views USING iv_field TYPE csequence.
+  DATA values TYPE vrm_values.
+  DATA text TYPE string.
+  PERFORM result_view_text USING zif_aib_catalog=>result_view-table CHANGING text.
+  APPEND VALUE #( key = zif_aib_catalog=>result_view-table text = text ) TO values.
+  PERFORM set_list_box USING iv_field values.
+ENDFORM.
+
 FORM set_list_box USING iv_field TYPE csequence iv_values TYPE vrm_values.
   CALL FUNCTION 'VRM_SET_VALUES'
     EXPORTING
@@ -668,6 +749,8 @@ FORM write_list.
       list->title( 'Toolsets' ).
     WHEN zif_aib_catalog=>lock_kind-tool.
       list->title( 'Tools' ).
+    WHEN zcl_aib_maintain=>kind_skill.
+      list->title( 'Skills' ).
   ENDCASE.
   list->link( text = 'New' action = 'NEW' ).
   SKIP.
@@ -679,7 +762,11 @@ FORM write_list.
     NEW-LINE.
     list->link( text = entry-name action = 'OPEN' value = entry-name ).
     PERFORM status_text USING entry-status CHANGING status.
-    WRITE: 43 status, 55 entry-description(76).
+    IF current_kind = zcl_aib_maintain=>kind_skill.
+      WRITE: 67 status, 79 entry-description(52). " longer names
+    ELSE.
+      WRITE: 43 status, 55 entry-description(76).
+    ENDIF.
   ENDLOOP.
 ENDFORM.
 
@@ -710,6 +797,8 @@ FORM write_detail.
           PERFORM write_toolset.
         WHEN zif_aib_catalog=>lock_kind-tool.
           PERFORM write_tool.
+        WHEN zcl_aib_maintain=>kind_skill.
+          PERFORM write_skill.
         WHEN zif_aib_catalog=>lock_kind-access.
           PERFORM write_access.
       ENDCASE.
@@ -755,7 +844,7 @@ ENDFORM.
 
 FORM write_tool RAISING zcx_aib_tool.
   DATA status TYPE string.
-  DATA(tool) = maintain->read_tool( current_name ).
+  DATA(tool) = maintain->read_tool( CONV #( current_name ) ).
   list->title( |Tool { tool-row-tool_name }| ).
   PERFORM write_actions USING tool-row-status.
   SKIP.
@@ -769,6 +858,8 @@ FORM write_tool RAISING zcx_aib_tool.
   list->pair( label = 'Maximum rows' value = |{ tool-row-max_rows }| ).
   PERFORM confirmation_text USING tool-row-confirmation CHANGING status.
   list->pair( label = 'Ask before a change' value = status ).
+  PERFORM result_view_text USING tool-row-result_view CHANGING status.
+  list->pair( label = 'Show the result' value = status ).
   list->pair( label = 'Changed by' value = tool-row-last_changed_by ).
   WRITE / 'Description for the model' COLOR COL_HEADING INTENSIFIED OFF.
   list->text( tool-row-description ).
@@ -790,6 +881,23 @@ FORM write_tool RAISING zcx_aib_tool.
     POSITION 124.
     list->link( text = 'Remove' action = 'FIELDDEL' value = field-field_name ).
   ENDLOOP.
+ENDFORM.
+
+FORM write_skill RAISING zcx_aib_tool.
+  DATA status TYPE string.
+  DATA(skill) = maintain->read_skill( current_name ).
+  list->title( |Skill { skill-skill_name }| ).
+  PERFORM write_actions USING skill-status.
+  SKIP.
+  PERFORM status_text USING skill-status CHANGING status.
+  list->pair( label = 'Status' value = status ).
+  list->pair( label = 'Toolset' value = skill-toolset ).
+  list->pair( label = 'Changed by' value = skill-last_changed_by ).
+  WRITE / 'Description for the model' COLOR COL_HEADING INTENSIFIED OFF.
+  list->text( skill-description ).
+  list->heading( 'Text' ).
+  list->link( text = 'Change the text' action = 'TEXT' ).
+  list->text( skill-body ).
 ENDFORM.
 
 FORM write_access RAISING zcx_aib_tool.

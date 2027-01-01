@@ -58,6 +58,8 @@ CLASS ltcl_maintain DEFINITION FOR TESTING RISK LEVEL HARMLESS DURATION SHORT FI
     METHODS log_levels FOR TESTING RAISING zcx_aib_tool.
     METHODS data_protection FOR TESTING RAISING zcx_aib_tool.
     METHODS confirmation FOR TESTING RAISING zcx_aib_tool.
+    METHODS skill_lifecycle FOR TESTING RAISING zcx_aib_tool.
+    METHODS skill_is_checked FOR TESTING RAISING zcx_aib_tool.
     METHODS view_fields_only_once FOR TESTING RAISING zcx_aib_tool.
     METHODS locks_with_exact_name FOR TESTING RAISING zcx_aib_tool.
     METHODS locks_only_existing FOR TESTING.
@@ -66,7 +68,8 @@ CLASS ltcl_maintain IMPLEMENTATION.
   METHOD class_setup.
     environment = cl_osql_test_environment=>create( i_dependency_list = VALUE #(
       ( 'ZAIB_ACCESS' ) ( 'ZAIB_ACC_TOOLSET' ) ( 'ZAIB_ACC_TOOL' ) ( 'ZAIB_TOOLSET' )
-      ( 'ZAIB_TOOL' ) ( 'ZAIB_TOOL_FIELD' ) ( 'ZAIB_TOOL_TEXT' ) ( 'ZAIB_LOCK' ) ) ).
+      ( 'ZAIB_TOOL' ) ( 'ZAIB_TOOL_FIELD' ) ( 'ZAIB_TOOL_TEXT' ) ( 'ZAIB_LOCK' )
+      ( 'ZAIB_SKILL' ) ) ).
   ENDMETHOD.
   METHOD class_teardown.
     environment->destroy( ).
@@ -281,6 +284,50 @@ CLASS ltcl_maintain IMPLEMENTATION.
         cl_abap_unit_assert=>fail( ).
       CATCH zcx_aib_tool INTO DATA(error).
         cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `The confirmation*` ).
+    ENDTRY.
+  ENDMETHOD.
+  METHOD skill_lifecycle.
+    DATA(skill) = VALUE zaib_skill( skill_name = 'check-orders' toolset = 'TEST' description = 'Test' status = 'R'
+                                    body = `# Steps` ).
+    cut->save_skill( skill = skill is_new = abap_true ).
+    cl_abap_unit_assert=>assert_equals( act = cut->read_skill( 'check-orders' )-status exp = 'D' ).
+    cl_abap_unit_assert=>assert_equals( act = recorder->log exp = `ZAIB_SKILL:1;` ).
+    DATA(entries) = cut->list( zcl_aib_maintain=>kind_skill ).
+    cl_abap_unit_assert=>assert_equals( act = entries[ 1 ]-name exp = 'check-orders' ).
+    cut->set_status( kind = zcl_aib_maintain=>kind_skill name = 'check-orders' status = 'R' ).
+    cl_abap_unit_assert=>assert_equals( act = cut->read_skill( 'check-orders' )-status exp = 'R' ).
+    TRY.
+        cut->delete( kind = zcl_aib_maintain=>kind_skill name = 'check-orders' ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zcx_aib_tool INTO DATA(error).
+        cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `*not a draft*` ).
+    ENDTRY.
+    cut->set_status( kind = zcl_aib_maintain=>kind_skill name = 'check-orders' status = 'D' ).
+    cut->set_status( kind = zif_aib_catalog=>lock_kind-toolset name = 'TEST' status = 'D' ).
+    TRY.
+        cut->delete( kind = zif_aib_catalog=>lock_kind-toolset name = 'TEST' ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zcx_aib_tool INTO error.
+        cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `*skill check-orders*` ).
+    ENDTRY.
+    cut->delete( kind = zcl_aib_maintain=>kind_skill name = 'check-orders' ).
+    cl_abap_unit_assert=>assert_initial( cut->list( zcl_aib_maintain=>kind_skill ) ).
+  ENDMETHOD.
+  METHOD skill_is_checked.
+    DATA(skill) = VALUE zaib_skill( skill_name = 'Check_Orders' toolset = 'TEST' description = 'Test' ).
+    TRY.
+        cut->save_skill( skill = skill is_new = abap_true ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zcx_aib_tool INTO DATA(error).
+        cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `*name*` ).
+    ENDTRY.
+    skill-skill_name = 'check-orders'.
+    cut->save_skill( skill = skill is_new = abap_true ).
+    TRY.
+        cut->set_status( kind = zcl_aib_maintain=>kind_skill name = 'check-orders' status = 'R' ).
+        cl_abap_unit_assert=>fail( ).
+      CATCH zcx_aib_tool INTO error.
+        cl_abap_unit_assert=>assert_char_cp( act = error->get_text( ) exp = `*text*` ).
     ENDTRY.
   ENDMETHOD.
   METHOD data_protection.

@@ -29,6 +29,12 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>P_SKIL</KEY>
+     <ENTRY>        Skills</ENTRY>
+     <LENGTH>14</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>P_TOOL</KEY>
      <ENTRY>        Tools</ENTRY>
      <LENGTH>13</LENGTH>
@@ -185,6 +191,24 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>PK_DESC</KEY>
+     <ENTRY>        Description for the model</ENTRY>
+     <LENGTH>33</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>PK_NAME</KEY>
+     <ENTRY>        Skill</ENTRY>
+     <LENGTH>13</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>PK_TSET</KEY>
+     <ENTRY>        Toolset</ENTRY>
+     <LENGTH>15</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>PL_ACC</KEY>
      <ENTRY>        Access point</ENTRY>
      <LENGTH>20</LENGTH>
@@ -290,6 +314,12 @@
      <KEY>PT_TSET</KEY>
      <ENTRY>        Toolset</ENTRY>
      <LENGTH>15</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>PT_VIEW</KEY>
+     <ENTRY>        Show the result</ENTRY>
+     <LENGTH>23</LENGTH>
     </item>
    </TPOOL>
   </asx:values>
