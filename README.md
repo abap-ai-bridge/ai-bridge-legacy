@@ -77,7 +77,8 @@ Descriptions of tools per language (`ZAIB_TOOL_TEXT`) have no screen yet.
 | --- | --- |
 | Syntax of all five exported repositories against 7.50 | [abaplint](https://abaplint.org), on every push. It does not know which classes, function modules and tables of SAP exist in which release |
 | Rules of the maintenance, splitting of texts, parts of the address | unit tests on Node.js, on every push |
-| **Not checked** | import with abapGit, activation, SICF service, both reports with their screens, recording in requests and real calls, on any release |
+| ABAP Platform 2023 (7.58) | all objects can be activated and the 34 unit tests are green in the system. The keys for recording in requests match the dictionary for all eight tables |
+| **Not checked** | import with abapGit, SICF service, both reports with their screens, recording in requests and real calls, on any release. On releases below 2023 nothing at all was run |
 
 ## Development
 
