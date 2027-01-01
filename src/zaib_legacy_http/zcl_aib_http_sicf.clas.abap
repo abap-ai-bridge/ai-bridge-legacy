@@ -4,6 +4,9 @@
 CLASS zcl_aib_http_sicf DEFINITION PUBLIC FINAL CREATE PUBLIC.
   PUBLIC SECTION.
     INTERFACES if_http_extension.
+    "! Also for the calls that it starts in the background
+    CLASS-METHODS create_invoker
+      RETURNING VALUE(result) TYPE REF TO zif_aib_invoker.
     "! The only part of the path after the service node, otherwise empty
     CLASS-METHODS access_id
       IMPORTING path          TYPE string
@@ -58,6 +61,16 @@ CLASS zcl_aib_http_sicf IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD create_invoker.
+    result = NEW zcl_aib_invoker( catalog    = NEW zcl_aib_catalog( )
+                                  authorizer = NEW zcl_aib_authorizer( )
+                                  factory    = NEW zcl_aib_factory( )
+                                  limiter    = NEW zcl_aib_limiter( )
+                                  audit      = NEW zcl_aib_audit( )
+                                  tx         = NEW zcl_aib_tx( )
+                                  starter    = NEW zcl_aib_job_starter( ) ).
+  ENDMETHOD.
+
   METHOD approval_page.
     DATA(page) = NEW zcl_aib_approval_page( NEW zcl_aib_tx( ) )->handle(
       question_id = question_id
@@ -75,13 +88,7 @@ CLASS zcl_aib_http_sicf IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD process.
-    DATA(invoker) = NEW zcl_aib_invoker( catalog    = NEW zcl_aib_catalog( )
-                                         authorizer = NEW zcl_aib_authorizer( )
-                                         factory    = NEW zcl_aib_factory( )
-                                         limiter    = NEW zcl_aib_limiter( )
-                                         audit      = NEW zcl_aib_audit( )
-                                         tx         = NEW zcl_aib_tx( ) ).
-    DATA(adapter) = NEW zcl_aib_mcp_adapter( invoker   = invoker
+    DATA(adapter) = NEW zcl_aib_mcp_adapter( invoker   = create_invoker( )
                                              access_id = access_id( request->get_header_field( `~path_info` ) ) ).
     result = NEW zcl_aib_mcp_protocol( adapter )->handle( read_request( request ) ).
   ENDMETHOD.

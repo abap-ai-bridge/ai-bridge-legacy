@@ -29,6 +29,7 @@ PARAMETERS pt_clas TYPE zaib_tool-class_name.
 PARAMETERS pt_rows TYPE zaib_tool-max_rows.
 PARAMETERS pt_conf TYPE zaib_tool-confirmation AS LISTBOX VISIBLE LENGTH 35.
 PARAMETERS pt_view TYPE zaib_tool-result_view AS LISTBOX VISIBLE LENGTH 35.
+PARAMETERS pt_mode TYPE zaib_tool-run_mode AS LISTBOX VISIBLE LENGTH 35.
 PARAMETERS pt_desc TYPE zaib_tool-description LOWER CASE VISIBLE LENGTH 80.
 SELECTION-SCREEN END OF SCREEN 1200.
 
@@ -115,6 +116,7 @@ AT SELECTION-SCREEN OUTPUT.
     WHEN '1200'.
       PERFORM set_confirmations USING 'PT_CONF'.
       PERFORM set_result_views USING 'PT_VIEW'.
+      PERFORM set_run_modes USING 'PT_MODE'.
     WHEN '1300'.
       PERFORM set_protections USING 'PF_PROT'.
     WHEN '1400'.
@@ -283,6 +285,7 @@ FORM edit_tool RAISING zcx_aib_tool.
   pt_rows = tool-row-max_rows.
   pt_conf = tool-row-confirmation.
   pt_view = tool-row-result_view.
+  pt_mode = tool-row-run_mode.
   pt_desc = tool-row-description.
   DO.
     CALL SELECTION-SCREEN 1200 STARTING AT 5 3.
@@ -296,6 +299,7 @@ FORM edit_tool RAISING zcx_aib_tool.
     tool-row-max_rows = pt_rows.
     tool-row-confirmation = pt_conf.
     tool-row-result_view = pt_view.
+    tool-row-run_mode = pt_mode.
     tool-row-description = pt_desc.
     TRY.
         PERFORM save_tool USING tool.
@@ -725,6 +729,21 @@ FORM set_result_views USING iv_field TYPE csequence.
   PERFORM set_list_box USING iv_field values.
 ENDFORM.
 
+FORM run_mode_text USING iv_mode TYPE csequence CHANGING cv_text TYPE string.
+  cv_text = SWITCH #( iv_mode
+    WHEN zif_aib_catalog=>run_mode-background THEN `In the background if the client can`
+    ELSE `Directly, the client waits` ).
+ENDFORM.
+
+* The empty line of the list box stands for: directly
+FORM set_run_modes USING iv_field TYPE csequence.
+  DATA values TYPE vrm_values.
+  DATA text TYPE string.
+  PERFORM run_mode_text USING zif_aib_catalog=>run_mode-background CHANGING text.
+  APPEND VALUE #( key = zif_aib_catalog=>run_mode-background text = text ) TO values.
+  PERFORM set_list_box USING iv_field values.
+ENDFORM.
+
 FORM set_list_box USING iv_field TYPE csequence iv_values TYPE vrm_values.
   CALL FUNCTION 'VRM_SET_VALUES'
     EXPORTING
@@ -863,6 +882,8 @@ FORM write_tool RAISING zcx_aib_tool.
   list->pair( label = 'Ask before a change' value = status ).
   PERFORM result_view_text USING tool-row-result_view CHANGING status.
   list->pair( label = 'Show the result' value = status ).
+  PERFORM run_mode_text USING tool-row-run_mode CHANGING status.
+  list->pair( label = 'How the call runs' value = status ).
   list->pair( label = 'Changed by' value = tool-row-last_changed_by ).
   WRITE / 'Description for the model' COLOR COL_HEADING INTENSIFIED OFF.
   list->text( tool-row-description ).

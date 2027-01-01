@@ -293,6 +293,12 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>PT_MODE</KEY>
+     <ENTRY>        How the call runs</ENTRY>
+     <LENGTH>25</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>PT_NAME</KEY>
      <ENTRY>        Tool</ENTRY>
      <LENGTH>12</LENGTH>
