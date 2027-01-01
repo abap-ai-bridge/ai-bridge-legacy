@@ -59,6 +59,18 @@
     </item>
     <item>
      <ID>S</ID>
+     <KEY>PA_LEDG</KEY>
+     <ENTRY>        Log at the edge</ENTRY>
+     <LENGTH>23</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>PA_LSAP</KEY>
+     <ENTRY>        Log in SAP</ENTRY>
+     <LENGTH>18</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
      <KEY>PA_NAME</KEY>
      <ENTRY>        Access point</ENTRY>
      <LENGTH>20</LENGTH>
@@ -194,6 +206,18 @@
      <KEY>PS_DESC</KEY>
      <ENTRY>        Description</ENTRY>
      <LENGTH>19</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>PS_LEDG</KEY>
+     <ENTRY>        Log at the edge</ENTRY>
+     <LENGTH>23</LENGTH>
+    </item>
+    <item>
+     <ID>S</ID>
+     <KEY>PS_LSAP</KEY>
+     <ENTRY>        Log in SAP</ENTRY>
+     <LENGTH>18</LENGTH>
     </item>
     <item>
      <ID>S</ID>
