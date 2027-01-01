@@ -14,6 +14,8 @@ On S/4HANA from 2023 on use ai-bridge-fiori instead. Both work on the same table
 
 ## Installation
 
+From `SAP_BASIS` 7.55 on you can try [ai-bridge-legacy-install](https://github.com/abap-ai-bridge/ai-bridge-legacy-install) with the [abapgit-installation-kit](https://github.com/brandeis-consulting/abapgit-installation-kit). The kit cannot run on older releases. There, and if classes cannot be activated, use the zip files described here.
+
 You need a current [abapGit](https://docs.abapgit.org/user-guide/getting-started/install.html) in the system, and Git and Node.js 24 on your computer.
 
 The shared repositories are made for ABAP Cloud too. Their files name a language version that an old release does not know, and their unit tests use test classes that came later. So do not pull them directly. This writes files without both into the folder `dist`:
