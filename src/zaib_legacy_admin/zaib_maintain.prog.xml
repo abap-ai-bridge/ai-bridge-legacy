@@ -234,8 +234,8 @@
     <item>
      <ID>S</ID>
      <KEY>PT_SOUR</KEY>
-     <ENTRY>        CDS view or source</ENTRY>
-     <LENGTH>26</LENGTH>
+     <ENTRY>        Source</ENTRY>
+     <LENGTH>14</LENGTH>
     </item>
     <item>
      <ID>S</ID>
