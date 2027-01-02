@@ -47,14 +47,17 @@ Check in transaction `SICF` that the service `/sap/zaib_mcp` exists and is activ
 
 The address is `https://<host>:<port>/sap/zaib_mcp/<access point>`. It differs from the address on 2023, which is `/sap/bc/http/sap/zaib_mcp/`. The user signs in as at every other SICF service, every call runs with the authorizations of this user. Only offer it over HTTPS. Calls and clients are described in [ai-bridge-mcp](https://github.com/abap-ai-bridge/ai-bridge-mcp).
 
+Tools on RAP business objects work here only if the package `ZAIB_RAP_TOOLS` of [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori) is installed too. Their superclass and the transaction control that the entry point then uses are in there. Without it, do not write such tools for this entry point: a tool that needs `CONVERT KEY` would break off after the data was saved.
+
 ## Maintenance
 
 Start the reports with `SA38` or give them a transaction of your own. The lists show what you may maintain, colored words are links.
 
 1. `ZAIB_MAINTAIN`, *Toolsets*: create a toolset and release it. *Log in SAP* sets [how much is logged](https://github.com/abap-ai-bridge/ai-bridge-base#how-much-is-logged), here and at the access point. *Data protection* gives the AI [placeholders instead of real values](https://github.com/abap-ai-bridge/ai-bridge-base#data-protection). Maintain it at the fields of all released tools first.
-2. *Tools*: create a tool with toolset, CDS view and description. Choose *Add fields of the view*, then click one field and make it a *Mandatory filter*. Release the tool. *Ask before a change* decides for a tool that changes data whether [a person must agree first](https://github.com/abap-ai-bridge/ai-bridge-base#confirmation-before-a-change).
+2. *Tools*: create a tool with toolset, CDS view and description. Choose *Add fields of the view*, then click one field and make it a *Mandatory filter*. Release the tool. *Ask before a change* decides for a tool that changes data whether [a person must agree first](https://github.com/abap-ai-bridge/ai-bridge-base#confirmation-before-a-change). *How the call runs* lets long calls run [in the background](https://github.com/abap-ai-bridge/ai-bridge-base#long-calls-in-the-background), as a job of the person, who needs `S_BTCH_JOB` with `JOBACTION` = `RELE` for it. Without that the client waits. *Show the result* also shows it as a [table in the chat](https://github.com/abap-ai-bridge/ai-bridge-base#results-as-a-table-in-the-chat), if the client can do that.
 3. *Access points*: create one. *Add* assigns toolsets to a server and single tools to a process. Release it. The kind cannot be changed later.
-4. *Locks* close an access point, a toolset or a tool at once.
+4. *Skills*: create one with a toolset and a description, choose *Change the text*, then release it. A [skill](https://github.com/abap-ai-bridge/ai-bridge-base#skills) tells the model how to do one kind of work with the tools.
+5. *Locks* close an access point, a toolset or a tool at once.
 
 **Source of a tool:** for a CDS view it is the name of the view. For a tool with [its own code](https://github.com/abap-ai-bridge/ai-bridge-base#tools-with-their-own-code) it is the name of the local class without `LCL_`: `INVOICE_CHECK` is `lcl_invoice_check`. The line *Kind* shows which of the two a tool is, it follows from the handler class.
 
@@ -62,14 +65,14 @@ Start the reports with `SA38` or give them a transaction of your own. The lists 
 
 | Who may change what | Authorization with activity 02 |
 | --- | --- |
-| toolsets and their tools | `ZAIB_TOOL` for the toolset |
+| toolsets, their tools and skills | `ZAIB_TOOL` for the toolset |
 | access points | `ZAIB_ACC` for the access point, and `ZAIB_TOOL` for the toolset when you add something |
 | connections and models | `ZAIB_CONN` for the connection |
 | model and limits of a process | `ZAIB_ACC` for the process |
 
 Locks need `ZAIB_LOCK`: activity 03 shows, 05 locks, 95 unlocks. The reports themselves have no authorization object.
 
-**Transports:** toolsets, tools, access points and the settings of processes are customizing. If the client records changes automatically (`SCC4`), the report asks for a customizing request and records the entries. If the client is closed, nothing is changed. With *Changes without automatic recording* nothing is recorded. Locks, connections and models belong to one system and are never recorded.
+**Transports:** toolsets, tools, skills, access points and the settings of processes are customizing. If the client records changes automatically (`SCC4`), the report asks for a customizing request and records the entries. If the client is closed, nothing is changed. With *Changes without automatic recording* nothing is recorded. Locks, connections and models belong to one system and are never recorded.
 
 Descriptions of tools per language (`ZAIB_TOOL_TEXT`) have no screen yet.
 

@@ -1,8 +1,10 @@
-"! Maintains toolsets, tools, access points and locks without Fiori. The same rules as in the maintenance app
+"! Maintains toolsets, tools, skills, access points and locks without Fiori. The same rules as in the maintenance app
 "! of ai-bridge-fiori. Knows no screens, so everything can use it. Does not commit: after an exception
 "! the caller rolls back.
 CLASS zcl_aib_maintain DEFINITION PUBLIC FINAL CREATE PUBLIC.
   PUBLIC SECTION.
+    "! Besides the values of ZIF_AIB_CATALOG=>LOCK_KIND: a skill is locked with its toolset
+    CONSTANTS kind_skill TYPE zaib_lock-object_kind VALUE 'K'.
     TYPES:
       "! Values of ZIF_AIB_CATALOG=>LOCK_KIND
       ty_kind    TYPE zaib_lock-object_kind,
@@ -13,8 +15,9 @@ CLASS zcl_aib_maintain DEFINITION PUBLIC FINAL CREATE PUBLIC.
       tt_toolset TYPE STANDARD TABLE OF zaib_acc_toolset WITH EMPTY KEY,
       tt_tool    TYPE STANDARD TABLE OF zaib_acc_tool WITH EMPTY KEY,
       tt_lock    TYPE STANDARD TABLE OF zaib_lock WITH EMPTY KEY,
+      ty_entry_name TYPE zaib_skill-skill_name, " the longest of all names
       BEGIN OF ty_entry,
-        name        TYPE ty_name,
+        name        TYPE ty_entry_name,
         status      TYPE ty_status,
         description TYPE zaib_tool-description,
       END OF ty_entry,
@@ -45,12 +48,16 @@ CLASS zcl_aib_maintain DEFINITION PUBLIC FINAL CREATE PUBLIC.
       IMPORTING tool_name     TYPE zaib_tool-tool_name
       RETURNING VALUE(result) TYPE ty_tool
       RAISING   zcx_aib_tool.
+    METHODS read_skill
+      IMPORTING skill_name    TYPE zaib_skill-skill_name
+      RETURNING VALUE(result) TYPE zaib_skill
+      RAISING   zcx_aib_tool.
     METHODS read_access
       IMPORTING access_id     TYPE zaib_access-access_id
       RETURNING VALUE(result) TYPE ty_access
       RAISING   zcx_aib_tool.
     "! A changed entry must have the LAST_CHANGED_AT it was read with, otherwise somebody else was faster.
-    "! The status is only changed by SET_STATUS. The same holds for SAVE_TOOL and SAVE_ACCESS.
+    "! The status is only changed by SET_STATUS. The same holds for the other methods for saving.
     METHODS save_toolset
       IMPORTING toolset TYPE zaib_toolset
                 is_new  TYPE abap_bool
@@ -60,6 +67,10 @@ CLASS zcl_aib_maintain DEFINITION PUBLIC FINAL CREATE PUBLIC.
       IMPORTING tool              TYPE ty_tool
                 is_new            TYPE abap_bool
                 access_is_checked TYPE abap_bool DEFAULT abap_false
+      RAISING   zcx_aib_tool.
+    METHODS save_skill
+      IMPORTING skill  TYPE zaib_skill
+                is_new TYPE abap_bool
       RAISING   zcx_aib_tool.
     METHODS save_access
       IMPORTING access TYPE ty_access
@@ -81,14 +92,14 @@ CLASS zcl_aib_maintain DEFINITION PUBLIC FINAL CREATE PUBLIC.
       RETURNING VALUE(result) TYPE tt_status.
     METHODS set_status
       IMPORTING kind              TYPE ty_kind
-                name              TYPE ty_name
+                name              TYPE csequence
                 status            TYPE ty_status
                 access_is_checked TYPE abap_bool DEFAULT abap_false
       RAISING   zcx_aib_tool.
     "! Only drafts that nothing uses
     METHODS delete
       IMPORTING kind TYPE ty_kind
-                name TYPE ty_name
+                name TYPE csequence
       RAISING   zcx_aib_tool.
     "! Works at once in this system and is not recorded
     METHODS lock
@@ -175,6 +186,14 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
             APPEND CORRESPONDING #( tool ) TO result.
           ENDIF.
         ENDLOOP.
+      WHEN kind_skill.
+        SELECT skill_name AS name, status, description, toolset FROM zaib_skill ORDER BY skill_name
+          INTO TABLE @DATA(skills).
+        LOOP AT skills INTO DATA(skill).
+          IF may_toolset( skill-toolset ) = abap_true.
+            APPEND CORRESPONDING #( skill ) TO result.
+          ENDIF.
+        ENDLOOP.
       WHEN zif_aib_catalog=>lock_kind-access.
         SELECT access_id AS name, status, description FROM zaib_access ORDER BY access_id
           INTO TABLE @DATA(accesses).
@@ -210,6 +229,14 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
     ENDIF.
     check_toolset( result-row-toolset ).
     SELECT * FROM zaib_tool_field WHERE tool_name = @tool_name ORDER BY pos, field_name INTO TABLE @result-fields.
+  ENDMETHOD.
+
+  METHOD read_skill.
+    SELECT SINGLE * FROM zaib_skill WHERE skill_name = @skill_name INTO @result.
+    IF sy-subrc <> 0.
+      fail( |Skill { skill_name } does not exist.| ).
+    ENDIF.
+    check_toolset( result-toolset ).
   ENDMETHOD.
 
   METHOD read_access.
@@ -284,6 +311,29 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
     MODIFY zaib_tool FROM @new-row.
     DELETE FROM zaib_tool_field WHERE tool_name = @new-row-tool_name.
     INSERT zaib_tool_field FROM TABLE @new-fields.
+  ENDMETHOD.
+
+  METHOD save_skill.
+    DATA rows TYPE STANDARD TABLE OF zaib_skill WITH EMPTY KEY.
+    DATA(new) = skill.
+    check_editable( ).
+    SELECT SINGLE toolset, status, last_changed_at FROM zaib_skill
+      WHERE skill_name = @new-skill_name INTO @DATA(saved).
+    DATA(is_found) = xsdbool( sy-subrc = 0 ).
+    check_unchanged( name = new-skill_name is_new = is_new is_found = is_found
+                     expected = new-last_changed_at actual = saved-last_changed_at ).
+    IF is_found = abap_true.
+      check_toolset( saved-toolset ).
+    ENDIF.
+    check_toolset( new-toolset ).
+    new-status = COND #( WHEN is_new = abap_true THEN zif_aib_catalog=>status-draft ELSE saved-status ).
+    zcl_aib_skills=>check( new ).
+    new-last_changed_by = sy-uname.
+    new-last_changed_at = now( ).
+    new-local_last_changed_at = new-last_changed_at.
+    APPEND new TO rows.
+    recorder->record( table = 'ZAIB_SKILL' rows = rows ).
+    MODIFY zaib_skill FROM @new.
   ENDMETHOD.
 
   METHOD save_access.
@@ -436,6 +486,7 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
     DATA toolsets TYPE STANDARD TABLE OF zaib_toolset WITH EMPTY KEY.
     DATA tools TYPE STANDARD TABLE OF zaib_tool WITH EMPTY KEY.
     DATA accesses TYPE STANDARD TABLE OF zaib_access WITH EMPTY KEY.
+    DATA skills TYPE STANDARD TABLE OF zaib_skill WITH EMPTY KEY.
     DATA tool TYPE ty_tool.
     check_editable( ).
     CASE kind.
@@ -443,11 +494,17 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
         APPEND read_toolset( CONV #( name ) ) TO toolsets.
         old = toolsets[ 1 ]-status.
       WHEN zif_aib_catalog=>lock_kind-tool.
-        tool = read_tool( name ).
+        tool = read_tool( CONV #( name ) ).
         old = tool-row-status.
         tool-row-status = status.
         check_tool( tool = tool access_is_checked = access_is_checked ).
         APPEND tool-row TO tools.
+      WHEN kind_skill.
+        DATA(skill) = read_skill( CONV #( name ) ).
+        old = skill-status.
+        skill-status = status.
+        zcl_aib_skills=>check( skill ).
+        APPEND skill TO skills.
       WHEN zif_aib_catalog=>lock_kind-access.
         APPEND read_access( CONV #( name ) )-row TO accesses.
         old = accesses[ 1 ]-status.
@@ -460,6 +517,7 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
     ENDIF.
     recorder->record( table = 'ZAIB_TOOLSET' rows = toolsets ).
     recorder->record( table = 'ZAIB_TOOL' rows = tools ).
+    recorder->record( table = 'ZAIB_SKILL' rows = skills ).
     recorder->record( table = 'ZAIB_ACCESS' rows = accesses ).
     DATA(timestamp) = now( ).
     CASE kind.
@@ -469,6 +527,9 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
       WHEN zif_aib_catalog=>lock_kind-tool.
         UPDATE zaib_tool SET status = @status, last_changed_by = @sy-uname, last_changed_at = @timestamp,
                              local_last_changed_at = @timestamp WHERE tool_name = @name.
+      WHEN kind_skill.
+        UPDATE zaib_skill SET status = @status, last_changed_by = @sy-uname, last_changed_at = @timestamp,
+                              local_last_changed_at = @timestamp WHERE skill_name = @name.
       WHEN zif_aib_catalog=>lock_kind-access.
         UPDATE zaib_access SET status = @status, last_changed_by = @sy-uname, last_changed_at = @timestamp,
                                local_last_changed_at = @timestamp WHERE access_id = @name.
@@ -482,6 +543,7 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
     DATA tools TYPE STANDARD TABLE OF zaib_tool WITH EMPTY KEY.
     DATA texts TYPE STANDARD TABLE OF zaib_tool_text WITH EMPTY KEY.
     DATA accesses TYPE STANDARD TABLE OF zaib_access WITH EMPTY KEY.
+    DATA skills TYPE STANDARD TABLE OF zaib_skill WITH EMPTY KEY.
     DATA tool TYPE ty_tool.
     DATA access TYPE ty_access.
     check_editable( ).
@@ -493,13 +555,17 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
         IF sy-subrc = 0.
           used_by = |tool { tool_name }|.
         ENDIF.
+        SELECT SINGLE skill_name FROM zaib_skill WHERE toolset = @name INTO @DATA(skill_name).
+        IF sy-subrc = 0.
+          used_by = |skill { skill_name }|.
+        ENDIF.
         " The assignment would stay and open a new toolset of the same name at once
         SELECT SINGLE access_id FROM zaib_acc_toolset WHERE toolset = @name INTO @DATA(access_id).
         IF sy-subrc = 0.
           used_by = |access point { access_id }|.
         ENDIF.
       WHEN zif_aib_catalog=>lock_kind-tool.
-        tool = read_tool( name ).
+        tool = read_tool( CONV #( name ) ).
         APPEND tool-row TO tools.
         status = tool-row-status.
         SELECT SINGLE access_id FROM zaib_acc_tool WHERE tool_name = @name INTO @access_id.
@@ -507,6 +573,9 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
           used_by = |access point { access_id }|.
         ENDIF.
         SELECT * FROM zaib_tool_text WHERE tool_name = @name INTO TABLE @texts.
+      WHEN kind_skill.
+        APPEND read_skill( CONV #( name ) ) TO skills.
+        status = skills[ 1 ]-status.
       WHEN zif_aib_catalog=>lock_kind-access.
         access = read_access( CONV #( name ) ).
         APPEND access-row TO accesses.
@@ -525,6 +594,7 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
     recorder->record( table = 'ZAIB_TOOL' rows = tools ).
     recorder->record( table = 'ZAIB_TOOL_FIELD' rows = tool-fields ).
     recorder->record( table = 'ZAIB_TOOL_TEXT' rows = texts ).
+    recorder->record( table = 'ZAIB_SKILL' rows = skills ).
     recorder->record( table = 'ZAIB_ACCESS' rows = accesses ).
     recorder->record( table = 'ZAIB_ACC_TOOLSET' rows = access-toolsets ).
     recorder->record( table = 'ZAIB_ACC_TOOL' rows = access-tools ).
@@ -535,6 +605,8 @@ CLASS zcl_aib_maintain IMPLEMENTATION.
         DELETE FROM zaib_tool WHERE tool_name = @name.
         DELETE FROM zaib_tool_field WHERE tool_name = @name.
         DELETE FROM zaib_tool_text WHERE tool_name = @name.
+      WHEN kind_skill.
+        DELETE FROM zaib_skill WHERE skill_name = @name.
       WHEN zif_aib_catalog=>lock_kind-access.
         DELETE FROM zaib_access WHERE access_id = @name.
         DELETE FROM zaib_acc_toolset WHERE access_id = @name.
