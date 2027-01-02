@@ -16,6 +16,10 @@ CLASS zcl_aib_http_sicf DEFINITION PUBLIC FINAL CREATE PUBLIC.
       IMPORTING name          TYPE string
       RETURNING VALUE(result) TYPE string.
   PRIVATE SECTION.
+    "! Tools on RAP business objects need the transaction control for RAP. It is in the same package as their superclass,
+    "! so where there is such a tool, there is this class too.
+    CLASS-METHODS create_tx
+      RETURNING VALUE(result) TYPE REF TO zif_aib_tx.
     METHODS read_request
       IMPORTING request       TYPE REF TO if_http_request
       RETURNING VALUE(result) TYPE zcl_aib_mcp_protocol=>ty_request.
@@ -61,13 +65,23 @@ CLASS zcl_aib_http_sicf IMPLEMENTATION.
     ENDIF.
   ENDMETHOD.
 
+  METHOD create_tx.
+    DATA(class_name) = `ZCL_AIB_RAP_TX`.
+    TRY.
+        " By name: old releases do not have it. It works for all other tools too.
+        CREATE OBJECT result TYPE (class_name).
+      CATCH cx_sy_create_object_error.
+        result = NEW zcl_aib_tx( ).
+    ENDTRY.
+  ENDMETHOD.
+
   METHOD create_invoker.
     result = NEW zcl_aib_invoker( catalog    = NEW zcl_aib_catalog( )
                                   authorizer = NEW zcl_aib_authorizer( )
                                   factory    = NEW zcl_aib_factory( )
                                   limiter    = NEW zcl_aib_limiter( )
                                   audit      = NEW zcl_aib_audit( )
-                                  tx         = NEW zcl_aib_tx( )
+                                  tx         = create_tx( )
                                   starter    = NEW zcl_aib_job_starter( ) ).
   ENDMETHOD.
 

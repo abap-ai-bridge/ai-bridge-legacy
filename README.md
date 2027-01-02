@@ -47,6 +47,8 @@ Check in transaction `SICF` that the service `/sap/zaib_mcp` exists and is activ
 
 The address is `https://<host>:<port>/sap/zaib_mcp/<access point>`. It differs from the address on 2023, which is `/sap/bc/http/sap/zaib_mcp/`. The user signs in as at every other SICF service, every call runs with the authorizations of this user. Only offer it over HTTPS. Calls and clients are described in [ai-bridge-mcp](https://github.com/abap-ai-bridge/ai-bridge-mcp).
 
+Tools on RAP business objects work here only if the package `ZAIB_RAP_TOOLS` of [ai-bridge-fiori](https://github.com/abap-ai-bridge/ai-bridge-fiori) is installed too. Their superclass and the transaction control that the entry point then uses are in there. Without it, do not write such tools for this entry point: a tool that needs `CONVERT KEY` would break off after the data was saved.
+
 ## Maintenance
 
 Start the reports with `SA38` or give them a transaction of your own. The lists show what you may maintain, colored words are links.
